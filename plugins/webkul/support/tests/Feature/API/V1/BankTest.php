@@ -1,5 +1,6 @@
 <?php
 
+use Webkul\Security\Models\Permission;
 use Webkul\Support\Models\Bank;
 use Webkul\Support\Models\Country;
 use Webkul\Support\Models\State;
@@ -58,7 +59,7 @@ it('forbids listing banks without permission', function () {
 });
 
 it('lists banks for authorized users', function () {
-    actingAsBankApiUser(['view_any_supporbank']);
+    actingAsBankApiUser(['view_any_support_bank']);
 
     Bank::factory()->count(2)->create();
 
@@ -97,7 +98,7 @@ it('validates required fields when creating a bank', function () {
 });
 
 it('shows a bank for authorized users', function () {
-    actingAsBankApiUser(['view_support_acbank']);
+    actingAsBankApiUser(['view_support_bank']);
 
     $bank = Bank::factory()->create();
 
@@ -108,7 +109,7 @@ it('shows a bank for authorized users', function () {
 });
 
 it('returns 404 for a non-existent bank', function () {
-    actingAsBankApiUser(['view_support_acbank']);
+    actingAsBankApiUser(['view_support_bank']);
 
     $this->getJson(bankRoute('show', 999999))
         ->assertNotFound();
@@ -144,7 +145,7 @@ it('deletes a bank for authorized users', function () {
 });
 
 it('restores a soft deleted bank for authorized users', function () {
-    actingAsBankApiUser(['restore_supportbank']);
+    actingAsBankApiUser(['restore_support_bank']);
 
     $bank = Bank::factory()->create();
     $bank->delete();
@@ -160,7 +161,7 @@ it('restores a soft deleted bank for authorized users', function () {
 });
 
 it('force deletes a bank for authorized users', function () {
-    actingAsBankApiUser(['force_delete_subank']);
+    actingAsBankApiUser(['force_delete_support_bank']);
 
     $bank = Bank::factory()->create();
     $bank->delete();
@@ -171,3 +172,22 @@ it('force deletes a bank for authorized users', function () {
 
     $this->assertDatabaseMissing('banks', ['id' => $bank->id]);
 });
+
+it('checks the bank permissions that exist in the permission list', function (string $ability, string $permission, bool $needsBank) {
+    expect(Permission::query()->where('name', $permission)->exists())->toBeTrue();
+
+    $user = SecurityHelper::authenticateWithPermissions([$permission]);
+
+    expect($user->can($ability, $needsBank ? Bank::factory()->create() : Bank::class))->toBeTrue();
+})->with([
+    ['viewAny', 'view_any_support_bank', false],
+    ['view', 'view_support_bank', true],
+    ['create', 'create_support_bank', false],
+    ['update', 'update_support_bank', true],
+    ['delete', 'delete_support_bank', true],
+    ['deleteAny', 'delete_any_support_bank', false],
+    ['forceDelete', 'force_delete_support_bank', true],
+    ['forceDeleteAny', 'force_delete_any_support_bank', false],
+    ['restore', 'restore_support_bank', true],
+    ['restoreAny', 'restore_any_support_bank', false],
+]);
